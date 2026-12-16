@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Passenger Service Desk — 3D Aviation DS Control</title>
+  <style>
+    :root {
+      --bg: #eef2f7;
+      --surface: #ffffff;
+      --border: #dde4ee;
+      --text-main: #0f172a;
+      --text-muted: #5b677a;
+      --navy-deep: #0b192c;
+      --sky-primary: #1d63ed;
+      --sky-hover: #144ec4;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+
+      --pq-bg: #f5f0ff;
+      --pq-border: #ddd0ff;
+      --pq-accent: #6d28d9;
+
+      --eq-bg: #eff6ff;
+      --eq-border: #cbe0ff;
+      --eq-accent: #1d4ed8;
+
+      --st-bg: #ecfdf5;
+      --st-border: #bbf7d0;
+      --st-accent: #047857;
+
+      --radius: 16px;
+      --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 12px 28px -6px rgba(15, 23, 42, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text-main);
+      padding: 18px;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1460px;
+      margin: 0 auto;
+    }
+
+    /* =========================================
+       TOP 3D AVIATION HERO & LIVE RADAR CANVAS
+       ========================================= */
+    .hero-3d-shell {
+      border-radius: 22px;
+      background: radial-gradient(circle at 75% 40%, #17345e 0%, #0a1628 65%, #060d18 100%);
+      color: #fff;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    @media (max-width: 1020px) {
+      .hero-3d-shell { grid-template-columns: 1fr; }
+    }
+
+    .hero-info {
+      padding: 26px 30px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .hero-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .hero-title-row h1 {
+      font-size: 1.7rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
+    }
+
+    .hero-subtitle {
+      color: rgba(255, 255, 255, 0.78);
+      font-size: 0.9rem;
+      margin-top: 6px;
+    }
+
+    .metrics-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .metrics-bar { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .glass-metric {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 11px 14px;
+    }
+
+    .glass-metric .m-label {
+      font-size: 0.67rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .glass-metric .m-val {
+      font-size: 1.55rem;
+      font-weight: 800;
+      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* 3D VIEWPORT PANEL */
+    .viewport-3d {
+      position: relative;
+      min-height: 255px;
+      background: linear-gradient(180deg, rgba(10, 22, 40, 0.3) 0%, rgba(5, 11, 22, 0.75) 100%);
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    #plane-canvas {
+      width: 100%;
+      height: 100%;
+      min-height: 255px;
+      display: block;
+      cursor: grab;
+    }
+
+    #plane-canvas:active { cursor: grabbing; }
+
+    .hud-overlay-top {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .hud-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      color: #93c5fd;
+      padding: 4px 10px;
+      border-radius: 7px;
+      letter-spacing: 0.04em;
+    }
+
+    .hud-controls {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-hint {
+      font-size: 0.72rem;
+      color: rgba(255, 255, 255, 0.65);
+    }
+
+    .hud-btn-group { display: flex; gap: 6px; }
+
+    .hud-btn {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .hud-btn.active {
+      background: #2563eb;
+      border-color: #60a5fa;
+    }
+
+    /* =========================================
+       3-COLUMN DASHBOARD GRID
+       ========================================= */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 360px 1fr 380px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1150px) {
+      .dashboard-grid { grid-template-columns: 1fr; }
+    }
+
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .icon-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #eff6ff;
+      color: var(--sky-primary);
+      font-weight: 800;
+    }
+
+    .icon-badge.purple { background: var(--pq-bg); color: var(--pq-accent); }
+    .icon-badge.green { background: var(--st-bg); color: var(--st-accent); }
+    .icon-badge.amber { background: #fef3c7; color: #b45309; }
+    .icon-badge.red { background: var(--danger-bg); color: var(--danger); }
+
+    .card-title { font-size: 1rem; font-weight: 700; }
+
+    .bigo-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+      font-weight: 700;
+      background: #f1f5f9;
+      color: #475569;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .sub-caption {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    /* FORM ELEMENTS & INLINE ERROR STYLING */
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-group { margin-bottom: 12px; }
+
+    .form-group label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+
+    .field-rule-hint {
+      font-size: 0.67rem;
+      font-weight: 600;
+      color: #64748b;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      color: var(--text-main);
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--sky-primary);
+    }
+
+    input[type="text"].input-invalid {
+      border-color: var(--danger);
+      background-color: var(--danger-bg);
+    }
+
+    .error-msg {
+      display: none;
+      color: var(--danger);
+      font-size: 0.74rem;
+      font-weight: 700;
+      margin-top: 5px;
+      padding: 5px 9px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      border-radius: 7px;
+    }
+
+    .error-msg.visible {
+      display: block;
+    }
+
+    .class-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .class-btn {
+      padding: 8px 10px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      background: #fff;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+
+    .class-btn.active {
+      background: var(--navy-deep);
+      color: #fff;
+      border-color: var(--navy-deep);
+    }
+
+    .info-callout {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-left: 3.5px solid var(--pq-accent);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 0.76rem;
+      color: #475569;
+      margin: 12px 0;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--sky-primary);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover { background: var(--sky-hover); }
+
+    .btn-secondary {
+      width: 100%;
+      background: #f8fafc;
+      color: #1e293b;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    .btn-secondary:hover { background: #f1f5f9; }
+
+    .btn-danger {
+      width: 100%;
+      background: var(--danger);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    .btn-danger:hover { background: #b91c1c; }
+
+    /* BOARDING PASS */
+    .boarding-pass-wrapper {
+      background: linear-gradient(135deg, #0b192c 0%, #1a365d 100%);
+      border-radius: 18px;
+      padding: 18px;
+      color: #fff;
+      box-shadow: var(--shadow-md);
+    }
+
+    .bp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .bp-header h2 { font-size: 1rem; font-weight: 700; }
+
+    .bp-ticket {
+      background: #ffffff;
+      color: var(--text-main);
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .bp-top {
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .bp-passenger {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar-lg {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 2px solid var(--sky-primary);
+      flex-shrink: 0;
+    }
+
+    .bp-name { font-size: 1.15rem; font-weight: 800; }
+    .bp-sub { font-size: 0.8rem; color: #475569; margin-top: 2px; }
+
+    .bp-class-badge {
+      background: #fef3c7;
+      color: #92400e;
+      font-weight: 800;
+      font-size: 0.74rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid #fcd34d;
+      text-transform: uppercase;
+    }
+
+    .bp-divider { border-top: 2px dashed #cbd5e1; margin: 0 12px; }
+
+    .bp-bottom {
+      background: #f8fafc;
+      padding: 9px 16px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      color: #334155;
+    }
+
+    /* PASSENGER CARDS + DELETE BUTTON */
+    .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .p-card {
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .p-card.pq { background: var(--pq-bg); border-color: var(--pq-border); }
+    .p-card.eq { background: var(--eq-bg); border-color: var(--eq-border); }
+    .p-card.st { background: var(--st-bg); border-color: var(--st-border); }
+
+    .p-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .rank-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 800;
+      font-size: 0.78rem;
+      color: #475569;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .avatar-sm {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      flex-shrink: 0;
+    }
+
+    .p-info { min-width: 0; }
+
+    .p-name {
+      font-weight: 700;
+      font-size: 0.91rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .p-meta {
+      font-size: 0.74rem;
+      color: #475569;
+      margin-top: 2px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .flight-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 0.69rem;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid rgba(0,0,0,0.06);
+    }
+
+    .boarding-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 0.69rem;
+      background: #0f172a;
+      color: #fff;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    .p-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .p-tags {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
+    .ptr-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.64rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #0f172a;
+      color: #fff;
+    }
+
+    .ptr-badge.head { background: #1d63ed; }
+    .ptr-badge.top { background: #047857; }
+
+    .tier-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .del-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--danger-border);
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-weight: 800;
+      font-size: 0.82rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .del-btn:hover {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    /* SEARCH & LOG */
+    .search-results {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .search-hit {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.79rem;
+      color: #78350f;
+    }
+
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+
+    .log-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 0.79rem;
+      padding: 7px 10px;
+      background: #f8fafc;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .log-idx {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+      font-size: 0.72rem;
+      background: #e0e7ff;
+      color: #1e40af;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 16px;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 12px;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- TOP 3D AIRCRAFT & TELEMETRY HERO -->
+  <header class="hero-3d-shell">
+    <div class="hero-info">
+      <div>
+        <div class="hero-title-row">
+          <h1>Passenger Service Desk</h1>
+          <span class="live-badge"><span class="pulse-dot"></span> DESK 04 STATUS: OPEN</span>
+        </div>
+        <p class="hero-subtitle">Interactive 3D Aircraft Boarding Telemetry · Priority Queue, FIFO Queue, LIFO Stack &amp; Linear Search</p>
+      </div>
+
+      <div class="metrics-bar">
+        <div class="glass-metric">
+          <div class="m-label">Waiting Total</div>
+          <div class="m-val" id="count-total">7</div>
+        </div>
+        <div class="glass-metric">
+          <div class="m-label">Priority Queue</div>
+          <div class="m-val" id="count-pq" style="color:#d8b4fe;">3</div>
+        </div>
+        <div class="glass-metric">
+          <div class="m-label">Economy Queue</div>
+          <div class="m-val" id="count-eq" style="color:#93c5fd;">4</div>
+        </div>
+        <div class="glass-metric">
+          <div class="m-label">Boarded (Stack)</div>
+          <div class="m-val" id="count-st" style="color:#6ee7b7;">1</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE 3D AEROPLANE CANVAS -->
+    <div class="viewport-3d">
+      <div class="hud-overlay-top">
+        <span class="hud-tag" id="hud-flight">FLIGHT PK-301 · BOEING 777-300ER</span>
+        <span class="hud-tag" id="hud-boarding-status">CABIN LOAD: 1 / 8 PAX</span>
+      </div>
+      <canvas id="plane-canvas"></canvas>
+      <div class="hud-controls">
+        <span class="hud-hint">Drag to rotate 3D aircraft</span>
+        <div class="hud-btn-group">
+          <button type="button" class="hud-btn active" id="btn-orbit">Auto-Orbit</button>
+          <button type="button" class="hud-btn" id="btn-topview">Top Radar</button>
+          <button type="button" class="hud-btn" id="btn-sideview">Side Profile</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 3-COLUMN DASHBOARD -->
+  <main class="dashboard-grid">
+
+    <!-- COLUMN 1: CHECK-IN (ENQUEUE) + DELETE BY NUMBER + SEARCH -->
+    <div class="col">
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <div class="icon-badge">+</div>
+            <h2 class="card-title">Check in passenger</h2>
+          </div>
+          <span class="bigo-pill">enqueue() O(1) / O(n)</span>
+        </div>
+
+        <div class="form-group">
+          <label for="inp-name">
+            <span>Full name</span>
+            <span class="field-rule-hint">Alphabets only</span>
+          </label>
+          <input type="text" id="inp-name" placeholder="e.g. Ayesha Khan" autocomplete="off" />
+          <div class="error-msg" id="err-name">Please enter a valid alphabet (letters only).</div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="inp-boarding">
+              <span>Boarding no</span>
+              <span class="field-rule-hint">Alphanumeric</span>
+            </label>
+            <input type="text" id="inp-boarding" placeholder="e.g. B-109" autocomplete="off" />
+          </div>
+
+          <div class="form-group">
+            <label for="inp-passport">
+              <span>Passport no</span>
+              <span class="field-rule-hint">Numbers only</span>
+            </label>
+            <input type="text" id="inp-passport" placeholder="e.g. 1234567" autocomplete="off" />
+          </div>
+        </div>
+        <div class="error-msg" id="err-boarding" style="margin-top:-6px; margin-bottom:10px;">Please enter a valid alphanumeric Boarding No (e.g. B-109).</div>
+        <div class="error-msg" id="err-passport" style="margin-top:-6px; margin-bottom:10px;">Please enter valid numbers only (0-9) for Passport No.</div>
+
+        <div class="form-group">
+          <label for="inp-flight">
+            <span>Flight</span>
+            <span class="field-rule-hint">Alphanumeric</span>
+          </label>
+          <input type="text" id="inp-flight" value="PK 301" placeholder="e.g. PK 301" autocomplete="off" />
+          <div class="error-msg" id="err-flight">Please enter valid alphanumeric characters (letters and numbers).</div>
+        </div>
+
+        <div class="form-group">
+          <label>Passenger class</label>
+          <div class="class-grid" id="class-selector">
+            <button type="button" class="class-btn active" data-class="First">First</button>
+            <button type="button" class="class-btn" data-class="Business">Business</button>
+            <button type="button" class="class-btn" data-class="Economy">Economy</button>
+          </div>
+        </div>
+
+        <div class="info-callout">
+          <strong>Routing:</strong> <strong>First &amp; Business</strong> go to the Priority Queue (First served before Business); Economy joins the FIFO tail.
+        </div>
+
+        <button type="button" class="btn-primary" id="btn-checkin">Add to queue (enqueue)</button>
+      </section>
+
+      <!-- DEDICATED DELETE BY NUMBER (TICKET NUMBER OR PASSPORT NUMBER) -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <div class="icon-badge red">✕</div>
+            <h2 class="card-title">Delete passenger</h2>
+          </div>
+          <span class="bigo-pill">delete O(n)</span>
+        </div>
+        <p class="sub-caption">Enter Passport Number or Ticket Number (e.g. <strong>1005</strong> or <strong>1122334</strong>), or click <strong>✕</strong> on any card.</p>
+        <input type="text" id="inp-delete" placeholder="e.g. 1005 or 1122334" autocomplete="off" />
+        <div class="error-msg" id="err-delete">Please enter valid numbers only (0-9).</div>
+        <button type="button" class="btn-danger" id="btn-delete-id">Remove from queue / stack</button>
+      </section>
+
+      <!-- LINEAR SEARCH -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <div class="icon-badge amber">🔍</div>
+            <h2 class="card-title">Find a passenger</h2>
+          </div>
+          <span class="bigo-pill">linear search O(n)</span>
+        </div>
+        <p class="sub-caption">Search by <strong>Name, Boarding No, Passport, Ticket ID, or Flight</strong>.</p>
+        <input type="text" id="inp-search" placeholder="Type Name, Boarding No, Passport, Ticket ID or Flight..." autocomplete="off" />
+        <div class="error-msg" id="err-search">Please enter valid alphanumeric characters (Name, Boarding No, Passport, Ticket ID, or Flight).</div>
+        <div class="search-results" id="search-results"></div>
+      </section>
+    </div>
+
+    <!-- COLUMN 2: NOW SERVING + PRIORITY QUEUE + ECONOMY QUEUE -->
+    <div class="col">
+      <section class="boarding-pass-wrapper">
+        <div class="bp-header">
+          <h2>Now Serving · Boarding Pass</h2>
+          <span class="bigo-pill" style="background:rgba(255,255,255,0.14); color:#fff; border-color:rgba(255,255,255,0.2);">dequeue() O(1)</span>
+        </div>
+
+        <div class="bp-ticket" id="now-serving-box"></div>
+
+        <button type="button" class="btn-primary" id="btn-next">Call next passenger →</button>
+        <p style="font-size:0.75rem; color:rgba(255,255,255,0.75); margin-top:8px; text-align:center;">
+          Boards passenger onto the 3D aircraft (Priority served before Economy).
+        </p>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <div class="icon-badge purple">★</div>
+            <h2 class="card-title">Priority queue</h2>
+          </div>
+          <span class="bigo-pill">ordered by rank · O(n)</span>
+        </div>
+        <p class="sub-caption">Front served first (First &gt; Business)</p>
+        <div class="queue-list" id="pq-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <div class="icon-badge">☰</div>
+            <h2 class="card-title">Economy queue</h2>
+          </div>
+          <span class="bigo-pill">FIFO · O(1)</span>
+        </div>
+        <p class="sub-caption">Enqueue at tail, dequeue at head</p>
+        <div class="queue-list" id="eq-list"></div>
+      </section>
+    </div>
+
+    <!-- COLUMN 3: SERVED STACK + OPERATION LOG -->
+    <div class="col">
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <div class="icon-badge green">▤</div>
+            <h2 class="card-title">Served stack</h2>
+          </div>
+          <span class="bigo-pill">LIFO · push/pop O(1)</span>
+        </div>
+        <p class="sub-caption">Most recently boarded passenger sits at TOP</p>
+        <div class="queue-list" id="stack-list"></div>
+        <button type="button" class="btn-secondary" id="btn-undo">↩ Undo last (pop)</button>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-wrap">
+            <div class="icon-badge">≡</div>
+            <h2 class="card-title">Operation log</h2>
+          </div>
+          <span class="bigo-pill">latest first</span>
+        </div>
+        <div class="log-list" id="log-list"></div>
+      </section>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  // ==========================================
+  // 1. REAL-TIME 3D AEROPLANE ENGINE
+  // ==========================================
+  const canvas = document.getElementById("plane-canvas");
+  const ctx = canvas.getContext("2d");
+
+  let rotY = -0.55;
+  let rotX = 0.28;
+  let autoOrbit = true;
+  let isDragging = false;
+  let lastMouseX = 0;
+  let lastMouseY = 0;
+  let boardingPulse = 0;
+  let boardingOrbs = [];
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  const planeVertices = [
+    [0, 0, 135], [0, -10, 105], [0, 10, 105], [0, -14, 30], [0, 14, 30],
+    [0, -12, -75], [0, 10, -75], [0, -4, -125], [-14, 0, 95], [14, 0, 95],
+    [-16, 0, 20], [16, 0, 20], [-13, 0, -75], [13, 0, -75], [-15, 2, 35],
+    [-115, -6, -32], [-115, -6, -48], [-15, 2, -15], [15, 2, 35], [115, -6, -32],
+    [115, -6, -48], [15, 2, -15], [0, -12, -82], [0, -56, -122], [0, -56, -134],
+    [-42, -5, -118], [-42, -5, -128], [42, -5, -118], [42, -5, -128],
+    [-48, 12, 18], [-48, 12, -8], [48, 12, 18], [48, 12, -8]
+  ];
+
+  const planeEdges = [
+    [0, 1], [1, 3], [3, 5], [5, 7], [0, 2], [2, 4], [4, 6], [6, 7],
+    [0, 8], [8, 10], [10, 12], [12, 7], [0, 9], [9, 11], [11, 13], [13, 7],
+    [1, 8], [8, 2], [2, 9], [9, 1], [3, 10], [10, 4], [4, 11], [11, 3],
+    [5, 12], [12, 6], [6, 13], [13, 5], [14, 15], [15, 16], [16, 17], [17, 14],
+    [18, 19], [19, 20], [20, 21], [21, 18], [22, 23], [23, 24], [24, 7],
+    [6, 25], [25, 26], [26, 7], [6, 27], [27, 28], [28, 7], [29, 30], [31, 32]
+  ];
+
+  const planeFaces = [
+    { pts: [14, 15, 16, 17], color: "rgba(59, 130, 246, 0.22)" },
+    { pts: [18, 19, 20, 21], color: "rgba(59, 130, 246, 0.22)" },
+    { pts: [22, 23, 24, 7],  color: "rgba(96, 165, 250, 0.28)" },
+    { pts: [0, 1, 10, 8],    color: "rgba(147, 197, 253, 0.16)" },
+    { pts: [0, 1, 11, 9],    color: "rgba(147, 197, 253, 0.16)" },
+    { pts: [1, 3, 10, 8],    color: "rgba(37, 99, 235, 0.18)" },
+    { pts: [1, 3, 11, 9],    color: "rgba(37, 99, 235, 0.18)" },
+    { pts: [3, 5, 12, 10],   color: "rgba(30, 64, 175, 0.2)" },
+    { pts: [3, 5, 13, 11],   color: "rgba(30, 64, 175, 0.2)" }
+  ];
+
+  function project3D(x, y, z, width, height) {
+    const cosY = Math.cos(rotY);
+    const sinY = Math.sin(rotY);
+    let x1 = x * cosY - z * sinY;
+    let z1 = z * cosY + x * sinY;
+
+    const cosX = Math.cos(rotX);
+    const sinX = Math.sin(rotX);
+    let y2 = y * cosX - z1 * sinX;
+    let z2 = z1 * cosX + y * sinX;
+
+    const fov = 360;
+    const scale = fov / (fov + z2 + 90);
+    return {
+      x: width / 2 + x1 * scale,
+      y: height / 2 + y2 * scale + 6,
+      scale,
+      z: z2
+    };
+  }
+
+  function triggerBoardingEffect(isUndo = false) {
+    boardingPulse = 1.0;
+    boardingOrbs.push({
+      progress: 0,
+      reverse: isUndo,
+      color: isUndo ? "#f59e0b" : "#34d399"
+    });
+  }
+
+  function draw3DScene(time) {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = rect.width;
+    const h = rect.height;
+
+    ctx.clearRect(0, 0, w, h);
+
+    if (autoOrbit && !isDragging) rotY += 0.008;
+    if (boardingPulse > 0) boardingPulse = Math.max(0, boardingPulse - 0.025);
+
+    ctx.save();
+    for (let r = 55; r <= 125; r += 35) {
+      ctx.beginPath();
+      for (let a = 0; a <= Math.PI * 2 + 0.1; a += 0.15) {
+        const gx = Math.cos(a) * r;
+        const gz = Math.sin(a) * r;
+        const pt = project3D(gx, 34, gz, w, h);
+        if (a === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.strokeStyle = `rgba(96, 165, 250, ${0.14 + boardingPulse * 0.15})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    const hoverY = Math.sin(time * 0.0025) * 3.5;
+    const proj = planeVertices.map(([vx, vy, vz]) => project3D(vx, vy + hoverY, vz, w, h));
+
+    planeFaces.forEach(face => {
+      ctx.beginPath();
+      face.pts.forEach((idx, i) => {
+        if (i === 0) ctx.moveTo(proj[idx].x, proj[idx].y);
+        else ctx.lineTo(proj[idx].x, proj[idx].y);
+      });
+      ctx.closePath();
+      ctx.fillStyle = face.color;
+      ctx.fill();
+    });
+
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = boardingPulse > 0
+      ? `rgba(110, 231, 183, ${0.75 + boardingPulse * 0.25})`
+      : "rgba(147, 197, 253, 0.85)";
+
+    planeEdges.forEach(([a, b]) => {
+      ctx.beginPath();
+      ctx.moveTo(proj[a].x, proj[a].y);
+      ctx.lineTo(proj[b].x, proj[b].y);
+      ctx.stroke();
+    });
+
+    const boardedCount = stack.size();
+    const totalWindows = 8;
+    for (let i = 0; i < totalWindows; i++) {
+      const zPos = 75 - i * 17;
+      const isLit = i < boardedCount;
+      [-14.5, 14.5].forEach(sideX => {
+        const winPt = project3D(sideX, -3 + hoverY, zPos, w, h);
+        ctx.beginPath();
+        ctx.arc(winPt.x, winPt.y, 2.3 * winPt.scale, 0, Math.PI * 2);
+        ctx.fillStyle = isLit ? "#34d399" : "rgba(255, 255, 255, 0.22)";
+        ctx.fill();
+      });
+    }
+
+    const blink = (Math.sin(time * 0.008) + 1) * 0.5;
+    const leftTip = proj[15];
+    const rightTip = proj[19];
+
+    ctx.beginPath();
+    ctx.arc(leftTip.x, leftTip.y, 3.2 + blink * 2, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(248, 113, 113, ${0.5 + blink * 0.5})`;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(rightTip.x, rightTip.y, 3.2 + blink * 2, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(52, 211, 153, ${0.5 + blink * 0.5})`;
+    ctx.fill();
+
+    boardingOrbs.forEach((orb, idx) => {
+      orb.progress += 0.032;
+      const t = orb.reverse ? 1 - orb.progress : orb.progress;
+      const ox = -95 * (1 - t) - 14 * t;
+      const oy = 32 * (1 - t) + hoverY * t;
+      const oz = 65 * (1 - t) + 55 * t;
+      const p = project3D(ox, oy, oz, w, h);
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = orb.color;
+      ctx.fill();
+
+      if (orb.progress >= 1) boardingOrbs.splice(idx, 1);
+    });
+
+    requestAnimationFrame(draw3DScene);
+  }
+  requestAnimationFrame(draw3DScene);
+
+  canvas.addEventListener("mousedown", e => {
+    isDragging = true;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  });
+  window.addEventListener("mousemove", e => {
+    if (!isDragging) return;
+    rotY += (e.clientX - lastMouseX) * 0.01;
+    rotX = Math.max(-0.9, Math.min(1.1, rotX + (e.clientY - lastMouseY) * 0.01));
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  });
+  window.addEventListener("mouseup", () => { isDragging = false; });
+
+  document.getElementById("btn-orbit").addEventListener("click", function () {
+    autoOrbit = !autoOrbit;
+    this.classList.toggle("active", autoOrbit);
+  });
+  document.getElementById("btn-topview").addEventListener("click", () => {
+    autoOrbit = false;
+    document.getElementById("btn-orbit").classList.remove("active");
+    rotX = 1.05;
+    rotY = 0;
+  });
+  document.getElementById("btn-sideview").addEventListener("click", () => {
+    autoOrbit = false;
+    document.getElementById("btn-orbit").classList.remove("active");
+    rotX = 0.08;
+    rotY = -Math.PI / 2;
+  });
+
+  // ==========================================
+  // 2. INPUT VALIDATION HELPERS
+  // ==========================================
+  const REGEX_ALPHABETS_ONLY = /^[A-Za-z\s]+$/;
+  const REGEX_NUMBERS_ONLY   = /^[0-9]+$/;
+  const REGEX_ALPHANUMERIC   = /^[A-Za-z0-9\s\-]+$/;
+
+  function showFieldError(inputEl, errorEl, message) {
+    inputEl.classList.add("input-invalid");
+    errorEl.textContent = message;
+    errorEl.classList.add("visible");
+  }
+
+  function clearFieldError(inputEl, errorEl) {
+    inputEl.classList.remove("input-invalid");
+    errorEl.classList.remove("visible");
+  }
+
+  const inpName = document.getElementById("inp-name");
+  const errName = document.getElementById("err-name");
+  inpName.addEventListener("input", () => {
+    const val = inpName.value;
+    if (val.length > 0 && !REGEX_ALPHABETS_ONLY.test(val)) {
+      showFieldError(inpName, errName, "Please enter a valid alphabet (letters only).");
+    } else {
+      clearFieldError(inpName, errName);
+    }
+  });
+
+  const inpBoarding = document.getElementById("inp-boarding");
+  const errBoarding = document.getElementById("err-boarding");
+  inpBoarding.addEventListener("input", () => {
+    const val = inpBoarding.value;
+    if (val.length > 0 && !REGEX_ALPHANUMERIC.test(val)) {
+      showFieldError(inpBoarding, errBoarding, "Please enter a valid alphanumeric Boarding No (e.g. B-109).");
+    } else {
+      clearFieldError(inpBoarding, errBoarding);
+    }
+  });
+
+  const inpPassport = document.getElementById("inp-passport");
+  const errPassport = document.getElementById("err-passport");
+  inpPassport.addEventListener("input", () => {
+    const val = inpPassport.value;
+    if (val.length > 0 && !REGEX_NUMBERS_ONLY.test(val)) {
+      showFieldError(inpPassport, errPassport, "Please enter valid numbers only (0-9) for Passport No.");
+    } else {
+      clearFieldError(inpPassport, errPassport);
+    }
+  });
+
+  const inpFlight = document.getElementById("inp-flight");
+  const errFlight = document.getElementById("err-flight");
+  inpFlight.addEventListener("input", () => {
+    const val = inpFlight.value;
+    if (val.length > 0 && !REGEX_ALPHANUMERIC.test(val)) {
+      showFieldError(inpFlight, errFlight, "Please enter valid alphanumeric characters only.");
+    } else {
+      clearFieldError(inpFlight, errFlight);
+    }
+  });
+
+  const inpDelete = document.getElementById("inp-delete");
+  const errDelete = document.getElementById("err-delete");
+  inpDelete.addEventListener("input", () => {
+    const val = inpDelete.value;
+    if (val.length > 0 && !REGEX_NUMBERS_ONLY.test(val)) {
+      showFieldError(inpDelete, errDelete, "Please enter valid numbers only (0-9).");
+    } else {
+      clearFieldError(inpDelete, errDelete);
+    }
+  });
+
+  // ==========================================
+  // 3. AVATAR GENERATOR
+  // ==========================================
+  function getAvatarUrl(name, bgHex = "1d63ed") {
+    const initials = name
+      .split(" ")
+      .filter(Boolean)
+      .map(n => n[0])
+      .join("")
+      .substring(0, 2)
+      .toUpperCase();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+      <rect width="96" height="96" rx="48" fill="#${bgHex}"/>
+      <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="34" font-weight="700">${initials}</text>
+    </svg>`;
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  }
+
+  // ==========================================
+  // 4. DATA STRUCTURES (First > Business > Economy)
+  // ==========================================
+  const RANK_MAP = { First: 1, Business: 2, Economy: 3 };
+
+  class PriorityQueue {
+    constructor() { this.items = []; }
+    insert(p) {
+      p.rank = RANK_MAP[p.pClass] || 3;
+      let idx = this.items.findIndex(item => item.rank > p.rank);
+      if (idx === -1) this.items.push(p);
+      else this.items.splice(idx, 0, p);
+    }
+    insertFront(p) { this.items.unshift(p); }
+    dequeue() { return this.items.shift(); }
+    deleteByTicket(ticketId) {
+      const idx = this.items.findIndex(p => p.ticketId === ticketId);
+      if (idx === -1) return null;
+      return this.items.splice(idx, 1)[0];
+    }
+    isEmpty() { return this.items.length === 0; }
+    size() { return this.items.length; }
+  }
+
+  class EconomyQueue {
+    constructor() { this.items = []; }
+    enqueue(p) { this.items.push(p); }
+    enqueueFront(p) { this.items.unshift(p); }
+    dequeue() { return this.items.shift(); }
+    deleteByTicket(ticketId) {
+      const idx = this.items.findIndex(p => p.ticketId === ticketId);
+      if (idx === -1) return null;
+      return this.items.splice(idx, 1)[0];
+    }
+    isEmpty() { return this.items.length === 0; }
+    size() { return this.items.length; }
+  }
+
+  class ServedStack {
+    constructor() { this.items = []; }
+    push(p) { this.items.unshift(p); }
+    pop() { return this.items.shift(); }
+    deleteByTicket(ticketId) {
+      const idx = this.items.findIndex(p => p.ticketId === ticketId);
+      if (idx === -1) return null;
+      return this.items.splice(idx, 1)[0];
+    }
+    peek() { return this.items[0] || null; }
+    isEmpty() { return this.items.length === 0; }
+    size() { return this.items.length; }
+  }
+
+  // ==========================================
+  // 5. INITIALIZE PASSENGERS
+  // ==========================================
+  const pq = new PriorityQueue();
+  const eq = new EconomyQueue();
+  const stack = new ServedStack();
+  let nextTicket = 1009;
+  let nextBoarding = 109;
+  let selectedClass = "First";
+
+  inpBoarding.value = `B-${nextBoarding}`;
+
+  pq.insert({ ticketId: "T-1005", boardingNo: "B-105", name: "Usman Tariq", passport: "1122334", flight: "PK 301", pClass: "First", color: "7c3aed" });
+  pq.insert({ ticketId: "T-1006", boardingNo: "B-106", name: "Sana Rehman", passport: "4455667", flight: "PK 757", pClass: "Business", color: "9333ea" });
+  pq.insert({ ticketId: "T-1008", boardingNo: "B-108", name: "Yameen Shah", passport: "8899001", flight: "PK 301", pClass: "Business", color: "6d28d9" });
+
+  eq.enqueue({ ticketId: "T-1001", boardingNo: "B-101", name: "Bilal Ahmed", passport: "9988112", flight: "PK 301", pClass: "Economy", color: "2563eb" });
+  eq.enqueue({ ticketId: "T-1003", boardingNo: "B-103", name: "Maryam Siddiqui", passport: "7744223", flight: "PK 303", pClass: "Economy", color: "0284c7" });
+  eq.enqueue({ ticketId: "T-1004", boardingNo: "B-104", name: "Danish Iqbal", passport: "5533114", flight: "PK 785", pClass: "Economy", color: "1d4ed8" });
+  eq.enqueue({ ticketId: "T-1007", boardingNo: "B-107", name: "Zainab Farooq", passport: "6622995", flight: "PK 757", pClass: "Economy", color: "0369a1" });
+
+  let nowServing = { ticketId: "T-1002", boardingNo: "B-102", name: "Hira Malik", passport: "1234567", flight: "PK 785", pClass: "First", color: "d97706" };
+  stack.push(nowServing);
+
+  const logs = [
+    { num: "09", text: "dequeue() from Priority gives Hira Malik (B-102), push to stack" },
+    { num: "08", text: "pop() returns Hira Malik (B-102) to front of Priority" },
+    { num: "07", text: "pop() returns Usman Tariq (B-105) to front of Priority" },
+    { num: "06", text: "dequeue() from Priority gives Usman Tariq (B-105), push to stack" },
+    { num: "05", text: "dequeue() from Priority gives Hira Malik (B-102), push to stack" },
+    { num: "04", text: "enqueue (Yameen Shah | Boarding: B-108 | Passport: 8899001) to Priority" },
+    { num: "03", text: "enqueue (Zainab Farooq | Boarding: B-107 | Passport: 6622995) to Economy" },
+    { num: "02", text: "enqueue (Sana Rehman | Boarding: B-106 | Passport: 4455667) to Priority" }
+  ];
+
+  function addLog(text) {
+    const nextNum = String(logs.length + 2).padStart(2, "0");
+    logs.unshift({ num: nextNum, text });
+  }
+
+  // ==========================================
+  // 6. DELETE HANDLER
+  // ==========================================
+  function deletePassenger(ticketId) {
+    let removed = pq.deleteByTicket(ticketId);
+    if (removed) {
+      addLog(`delete(${removed.name} | ${removed.boardingNo}) removed from Priority O(n)`);
+      render();
+      return true;
+    }
+
+    removed = eq.deleteByTicket(ticketId);
+    if (removed) {
+      addLog(`delete(${removed.name} | ${removed.boardingNo}) removed from Economy O(n)`);
+      render();
+      return true;
+    }
+
+    removed = stack.deleteByTicket(ticketId);
+    if (removed) {
+      if (nowServing && nowServing.ticketId === ticketId) {
+        nowServing = stack.peek();
+      }
+      addLog(`delete(${removed.name} | ${removed.boardingNo}) removed from Served Stack O(n)`);
+      render();
+      return true;
+    }
+
+    return false;
+  }
+
+  // ==========================================
+  // 7. RENDER UI
+  // ==========================================
+  function render() {
+    const totalPax = pq.size() + eq.size() + stack.size();
+    document.getElementById("count-total").textContent = pq.size() + eq.size();
+    document.getElementById("count-pq").textContent = pq.size();
+    document.getElementById("count-eq").textContent = eq.size();
+    document.getElementById("count-st").textContent = stack.size();
+    document.getElementById("hud-boarding-status").textContent = `CABIN LOAD: ${stack.size()} / ${Math.max(totalPax, 8)} PAX`;
+
+    const servingBox = document.getElementById("now-serving-box");
+    if (nowServing) {
+      servingBox.innerHTML = `
+        <div class="bp-top">
+          <div class="bp-passenger">
+            <img class="avatar-lg" src="${getAvatarUrl(nowServing.name, nowServing.color || 'd97706')}" alt="${nowServing.name}" />
+            <div>
+              <div class="bp-name">${nowServing.name}</div>
+              <div class="bp-sub">Flight <strong>${nowServing.flight}</strong> · Passport No: <strong>${nowServing.passport}</strong></div>
+            </div>
+          </div>
+          <span class="bp-class-badge">${nowServing.pClass}</span>
+        </div>
+        <div class="bp-divider"></div>
+        <div class="bp-bottom">
+          <span>BOARDING NO: <strong>${nowServing.boardingNo}</strong></span>
+          <span>TICKET: <strong>${nowServing.ticketId}</strong></span>
+          <span>GATE: <strong>B-04</strong></span>
+        </div>
+      `;
+    } else {
+      servingBox.innerHTML = `
+        <div style="padding:18px; text-align:center; color:#64748b; font-size:0.86rem;">
+          Desk is ready. Click <strong>Call next passenger</strong> to board.
+        </div>
+      `;
+    }
+
+    const renderCard = (p, idx, listType) => {
+      const ptrBadge = listType === "stack"
+        ? (idx === 0 ? `<span class="ptr-badge top">TOP</span>` : "")
+        : (idx === 0 ? `<span class="ptr-badge head">HEAD</span>` : (idx === (listType === "pq" ? pq.size() : eq.size()) - 1 ? `<span class="ptr-badge">TAIL</span>` : ""));
+
+      return `
+        <div class="p-card ${listType === 'stack' ? 'st' : listType}">
+          <div class="p-left">
+            <span class="rank-pill">#${idx + 1}</span>
+            <img class="avatar-sm" src="${getAvatarUrl(p.name, p.color || '1d63ed')}" alt="${p.name}" />
+            <div class="p-info">
+              <div class="p-name">${p.name}</div>
+              <div class="p-meta">
+                <span class="boarding-chip">${p.boardingNo}</span>
+                <span class="flight-chip">${p.flight}</span>
+                <span>Passport: <strong>${p.passport}</strong></span>
+                <span>· ${p.ticketId}</span>
+              </div>
+            </div>
+          </div>
+          <div class="p-actions">
+            <div class="p-tags">
+              ${ptrBadge}
+              <span class="tier-badge">${p.pClass}</span>
+            </div>
+            <button type="button" class="del-btn" title="Delete ${p.name}" onclick="deletePassenger('${p.ticketId}')">✕</button>
+          </div>
+        </div>
+      `;
+    };
+
+    const pqEl = document.getElementById("pq-list");
+    pqEl.innerHTML = pq.isEmpty()
+      ? `<div class="empty-state">Priority queue is empty</div>`
+      : pq.items.map((p, idx) => renderCard(p, idx, "pq")).join("");
+
+    const eqEl = document.getElementById("eq-list");
+    eqEl.innerHTML = eq.isEmpty()
+      ? `<div class="empty-state">Economy queue is empty</div>`
+      : eq.items.map((p, idx) => renderCard(p, idx, "eq")).join("");
+
+    const stEl = document.getElementById("stack-list");
+    stEl.innerHTML = stack.isEmpty()
+      ? `<div class="empty-state">Served stack is empty</div>`
+      : stack.items.map((p, idx) => renderCard(p, idx, "stack")).join("");
+
+    document.getElementById("log-list").innerHTML = logs.map(l => `
+      <div class="log-item">
+        <span class="log-idx">${l.num}</span>
+        <span>${l.text}</span>
+      </div>
+    `).join("");
+
+    runSearch();
+  }
+
+  // ==========================================
+  // 8. BUTTON LISTENERS WITH STRICT VALIDATION
+  // ==========================================
+  document.querySelectorAll(".class-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".class-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      selectedClass = btn.dataset.class;
+    });
+  });
+
+  document.getElementById("btn-checkin").addEventListener("click", () => {
+    const name = inpName.value.trim();
+    const boardingNo = inpBoarding.value.trim().toUpperCase();
+    const passport = inpPassport.value.trim();
+    const flight = inpFlight.value.trim().toUpperCase();
+
+    let isValid = true;
+
+    if (!name || !REGEX_ALPHABETS_ONLY.test(name)) {
+      showFieldError(inpName, errName, "Please enter a valid alphabet (letters only).");
+      isValid = false;
+    } else {
+      clearFieldError(inpName, errName);
+    }
+
+    if (!boardingNo || !REGEX_ALPHANUMERIC.test(boardingNo)) {
+      showFieldError(inpBoarding, errBoarding, "Please enter a valid alphanumeric Boarding No (e.g. B-109).");
+      isValid = false;
+    } else {
+      clearFieldError(inpBoarding, errBoarding);
+    }
+
+    if (!passport || !REGEX_NUMBERS_ONLY.test(passport)) {
+      showFieldError(inpPassport, errPassport, "Please enter valid numbers only (0-9) for Passport No.");
+      isValid = false;
+    } else {
+      clearFieldError(inpPassport, errPassport);
+    }
+
+    if (!flight || !REGEX_ALPHANUMERIC.test(flight)) {
+      showFieldError(inpFlight, errFlight, "Please enter valid alphanumeric characters only.");
+      isValid = false;
+    } else {
+      clearFieldError(inpFlight, errFlight);
+    }
+
+    if (!isValid) return;
+
+    const palette = ["1d63ed", "7c3aed", "047857", "d97706", "db2777"];
+    const color = palette[nextTicket % palette.length];
+
+    const passenger = {
+      ticketId: `T-${nextTicket++}`,
+      boardingNo,
+      name,
+      passport,
+      flight,
+      pClass: selectedClass,
+      color
+    };
+
+    if (selectedClass === "Economy") {
+      eq.enqueue(passenger);
+      addLog(`enqueue (${name} | Boarding: ${boardingNo} | Passport: ${passport}) to Economy`);
+    } else {
+      pq.insert(passenger);
+      addLog(`enqueue (${name} | Boarding: ${boardingNo} | Passport: ${passport}) to Priority`);
+    }
+
+    nextBoarding++;
+    inpName.value = "";
+    inpBoarding.value = `B-${nextBoarding}`;
+    inpPassport.value = "";
+    render();
+  });
+
+  document.getElementById("btn-delete-id").addEventListener("click", () => {
+    const query = inpDelete.value.trim();
+
+    if (!query || !REGEX_NUMBERS_ONLY.test(query)) {
+      showFieldError(inpDelete, errDelete, "Please enter valid numbers only (e.g. 1005 or 1122334).");
+      return;
+    }
+    clearFieldError(inpDelete, errDelete);
+
+    const allLists = [...pq.items, ...eq.items, ...stack.items];
+    const match = allLists.find(p =>
+      p.passport === query ||
+      p.ticketId.replace("T-", "") === query ||
+      p.boardingNo.replace(/[^0-9]/g, "") === query
+    );
+
+    if (match && deletePassenger(match.ticketId)) {
+      inpDelete.value = "";
+    } else {
+      showFieldError(inpDelete, errDelete, "No passenger found with number '" + query + "'.");
+    }
+  });
+
+  document.getElementById("btn-next").addEventListener("click", () => {
+    if (!pq.isEmpty()) {
+      nowServing = pq.dequeue();
+      stack.push(nowServing);
+      triggerBoardingEffect(false);
+      addLog(`dequeue() from Priority gives ${nowServing.name} (${nowServing.boardingNo}), push to stack`);
+      render();
+    } else if (!eq.isEmpty()) {
+      nowServing = eq.dequeue();
+      stack.push(nowServing);
+      triggerBoardingEffect(false);
+      addLog(`dequeue() from Economy gives ${nowServing.name} (${nowServing.boardingNo}), push to stack`);
+      render();
+    } else {
+      alert("All queues are currently empty!");
+    }
+  });
+
+  document.getElementById("btn-undo").addEventListener("click", () => {
+    if (stack.isEmpty()) {
+      alert("Served stack is empty.");
+      return;
+    }
+    const popped = stack.pop();
+    triggerBoardingEffect(true);
+    if (popped.pClass === "Economy") {
+      eq.enqueueFront(popped);
+      addLog(`pop() returns ${popped.name} (${popped.boardingNo}) to front of Economy`);
+    } else {
+      pq.insertFront(popped);
+      addLog(`pop() returns ${popped.name} (${popped.boardingNo}) to front of Priority`);
+    }
+    nowServing = stack.peek();
+    render();
+  });
+
+  const inpSearch = document.getElementById("inp-search");
+  const errSearch = document.getElementById("err-search");
+
+  function runSearch() {
+    const raw = inpSearch.value.trim();
+    const resBox = document.getElementById("search-results");
+
+    if (!raw) {
+      clearFieldError(inpSearch, errSearch);
+      resBox.innerHTML = "";
+      return;
+    }
+
+    if (!REGEX_ALPHANUMERIC.test(raw)) {
+      showFieldError(inpSearch, errSearch, "Please enter valid alphanumeric characters (Name, Boarding No, Passport, Ticket ID, or Flight).");
+      resBox.innerHTML = "";
+      return;
+    }
+    clearFieldError(inpSearch, errSearch);
+
+    const q = raw.toLowerCase();
+    const hits = [];
+    const check = (p) => `${p.name} ${p.boardingNo} ${p.passport} ${p.ticketId} ${p.flight}`.toLowerCase().includes(q);
+
+    pq.items.forEach((p, i) => {
+      if (check(p)) hits.push({ p, loc: `Priority Queue · #${i + 1}` });
+    });
+    eq.items.forEach((p, i) => {
+      if (check(p)) hits.push({ p, loc: `Economy Queue · #${i + 1}` });
+    });
+    stack.items.forEach((p, i) => {
+      if (check(p)) hits.push({ p, loc: `Served Stack · #${i + 1}` });
+    });
+
+    resBox.innerHTML = hits.length
+      ? hits.map(h => `
+          <div class="search-hit">
+            <div>
+              <div><strong>${h.p.name}</strong> · Boarding: <strong>${h.p.boardingNo}</strong> (${h.p.ticketId})</div>
+              <div style="font-size:0.73rem; opacity:0.85;">${h.loc} · Passport: ${h.p.passport} · ${h.p.flight}</div>
+            </div>
+            <button type="button" class="del-btn" title="Delete ${h.p.name}" onclick="deletePassenger('${h.p.ticketId}')">✕</button>
+          </div>
+        `).join("")
+      : `<div class="search-hit">No matching passenger found.</div>`;
+  }
+
+  inpSearch.addEventListener("input", runSearch);
+
+  // Initial render
+  render();
+</script>
+</body>
+</html>
