@@ -59,7 +59,7 @@ No external libraries, compilers, or installations are required—everything run
 
 Clone or Download this repository:
 
-git clone https://github.com/<your-username>/DSA-Project-70180550.git
+git clone https://github.com/rauf70180550/DSA-Project-70180550.git
 
 
 (Or click Code → Download ZIP on GitHub and extract it.)
